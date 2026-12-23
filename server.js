@@ -173,17 +173,20 @@ app.post('/api/verify-turnstile', async (req, res) => {
     }
 
     if (telegramUser && telegramUser.id) {
-      await Promise.allSettled([
-        notifyTelegramUser(telegramUser.id, msgId),
-        notifyBotBackend({
+      if (BOT_WEBHOOK_URL) {
+        // O próprio bot Python apaga o captcha, manda "✅" e envia o /start
+        await notifyBotBackend({
           verified: true,
           userId: telegramUser.id,
           username: telegramUser.username || null,
           firstName: telegramUser.first_name || null,
           startParam,
           verifiedAt: new Date().toISOString()
-        })
-      ]);
+        });
+      } else {
+        // Fallback caso BOT_WEBHOOK_URL ainda não esteja configurada
+        await notifyTelegramUser(telegramUser.id, msgId);
+      }
     }
 
     return res.status(200).json({
