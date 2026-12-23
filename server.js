@@ -8,16 +8,12 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const TURNSTILE_SECRET_KEY = process.env.TURNSTILE_SECRET_KEY;
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const BOT_WEBHOOK_URL = process.env.BOT_WEBHOOK_URL; // Opcional: URL no seu bot para liberar o usuário
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;   // Opcional: senha secreta entre os servidores
+const BOT_WEBHOOK_URL = process.env.BOT_WEBHOOK_URL;
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
 
 const CLOUDFLARE_TIMEOUT_MS = 10000;
-const MAX_INIT_DATA_AGE_SECONDS = 600; // 10 minutos (igual ao prazo da mensagem do bot)
+const MAX_INIT_DATA_AGE_SECONDS = 600; // 10 minutos
 
-/**
- * Valida a assinatura HMAC-SHA256 oficial do Telegram Mini App
- * Impede que alguém falsifique o ID de outro usuário
- */
 function verifyTelegramInitData(initData, botToken) {
   if (!initData || typeof initData !== 'string') {
     return { valid: false, reason: 'Dados do Telegram ausentes.' };
@@ -52,7 +48,6 @@ function verifyTelegramInitData(initData, botToken) {
     return { valid: false, reason: 'Assinatura do Telegram inválida.' };
   }
 
-  // Confere se não passou do prazo de 10 minutos
   const authDate = Number(params.get('auth_date'));
   const nowSec = Math.floor(Date.now() / 1000);
   if (!authDate || nowSec - authDate > MAX_INIT_DATA_AGE_SECONDS) {
@@ -68,11 +63,19 @@ function verifyTelegramInitData(initData, botToken) {
   return { valid: true, user, startParam: params.get('start_param') || null };
 }
 
-/**
- * Envia mensagem direta de confirmação para o usuário no Telegram
- */
-async function notifyTelegramUser(chatId) {
+async function notifyTelegramUser(chatId, msgId) {
   if (!TELEGRAM_BOT_TOKEN || !chatId) return;
+
+  if (msgId && /^\d+$/.test(String(msgId))) {
+    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: Number(msgId)
+      })
+    }).catch(() => {});
+  }
 
   await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
@@ -85,9 +88,6 @@ async function notifyTelegramUser(chatId) {
   });
 }
 
-/**
- * Avisa o servidor do seu bot (se BOT_WEBHOOK_URL estiver configurada)
- */
 async function notifyBotBackend(payload) {
   if (!BOT_WEBHOOK_URL) return;
 
@@ -111,7 +111,7 @@ async function notifyBotBackend(payload) {
 }
 
 app.post('/api/verify-turnstile', async (req, res) => {
-  const { token, initData } = req.body || {};
+  const { token, initData, msgId } = req.body || {};
 
   if (!token || typeof token !== 'string') {
     return res.status(400).json({
@@ -127,7 +127,6 @@ app.post('/api/verify-turnstile', async (req, res) => {
     });
   }
 
-  // Se TELEGRAM_BOT_TOKEN estiver configurado, valida obrigatoriamente o usuário do Mini App
   let telegramUser = null;
   let startParam = null;
   if (TELEGRAM_BOT_TOKEN && initData) {
@@ -173,9 +172,9 @@ app.post('/api/verify-turnstile', async (req, res) => {
       });
     }
 
-    // Dispara notificações em segundo plano sem travar a resposta do Mini App
     if (telegramUser && telegramUser.id) {
       await Promise.allSettled([
+        notifyTelegramUser(telegramUser.id, msgId),
         notifyBotBackend({
           verified: true,
           userId: telegramUser.id,
@@ -183,8 +182,7 @@ app.post('/api/verify-turnstile', async (req, res) => {
           firstName: telegramUser.first_name || null,
           startParam,
           verifiedAt: new Date().toISOString()
-        }),
-        notifyTelegramUser(telegramUser.id)
+        })
       ]);
     }
 
