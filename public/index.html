@@ -10,9 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet" />
 
-  <!-- SDK oficial do Telegram Mini App -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <!-- SDK oficial Cloudflare Turnstile -->
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 
   <style>
@@ -54,7 +52,6 @@
       position: relative;
     }
 
-    /* Fundo otimizado (100% gradiente GPU, zero filter:blur pesado) */
     .cyber-backdrop {
       position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
       background:
@@ -74,26 +71,22 @@
     }
     #neural-canvas {
       position: fixed; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 1;
-      transform: translateZ(0);
+      pointer-events: none; z-index: 1; transform: translateZ(0);
     }
 
-    /* Card principal com borda holográfica otimizada */
     .card-shell {
       position: relative; z-index: 2; width: 100%; max-width: 420px;
       border-radius: 26px; padding: 1.5px; overflow: hidden;
       opacity: 0; transform: translate3d(0, 20px, 0) scale(0.97);
       animation: shellEnter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
       box-shadow: 0 24px 64px -16px rgba(0,0,0,0.82), 0 0 46px -18px var(--theme-glow);
-      transition: box-shadow 0.4s ease;
-      will-change: transform, opacity;
+      transition: box-shadow 0.4s ease; will-change: transform, opacity;
     }
     @keyframes shellEnter { to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
     .card-shell::before {
       content: ''; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
       background: conic-gradient(from 0deg, transparent 250deg, var(--theme-secondary) 300deg, var(--theme-primary) 338deg, #fff 355deg, transparent 360deg);
-      animation: borderSpin 6s linear infinite;
-      will-change: transform;
+      animation: borderSpin 6s linear infinite; will-change: transform;
     }
     @keyframes borderSpin { to { transform: rotate(360deg); } }
 
@@ -101,10 +94,8 @@
       position: relative; z-index: 1; width: 100%;
       padding: 28px 20px 22px; border-radius: 24.5px;
       background: var(--card-surface);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      text-align: center; overflow: hidden;
-      transform: translateZ(0);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      text-align: center; overflow: hidden; transform: translateZ(0);
     }
     .card-spotlight {
       position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
@@ -112,7 +103,6 @@
     }
     .card-shell:hover .card-spotlight, .card-shell.is-touching .card-spotlight { opacity: 1; }
 
-    /* Escudo HUD (leve e fluido) */
     .shield-stage {
       position: relative; width: 88px; height: 88px; margin: 0 auto 14px;
       display: flex; align-items: center; justify-content: center;
@@ -142,8 +132,7 @@
       position: absolute; left: 18%; right: 18%; height: 2px; border-radius: 99px;
       background: linear-gradient(90deg, transparent, #e0f2fe, var(--theme-primary), transparent);
       transform: translate3d(0, -18px, 0);
-      animation: scanSweep 2.6s ease-in-out infinite;
-      pointer-events: none; will-change: transform, opacity;
+      animation: scanSweep 2.6s ease-in-out infinite; pointer-events: none; will-change: transform, opacity;
     }
     [data-state="success"] .shield-scanner, [data-state="error"] .shield-scanner { opacity: 0; }
     @keyframes scanSweep {
@@ -153,7 +142,6 @@
       80% { opacity: 0; }
     }
 
-    /* Tipografia */
     .title {
       font-size: 1.38rem; font-weight: 800; letter-spacing: -0.025em; margin-bottom: 8px;
       background: linear-gradient(110deg, #fff 20%, #bae6fd 50%, #fff 80%);
@@ -163,7 +151,6 @@
     @keyframes textShimmer { 0% { background-position: 200% center; } 100% { background-position: -200% center; } }
     .description { font-size: 0.84rem; line-height: 1.55; color: var(--text-soft); margin-bottom: 18px; padding: 0 4px; }
 
-    /* Caixa Turnstile */
     .captcha-stage {
       position: relative; border-radius: 15px; padding: 12px 10px; min-height: 90px;
       background: rgba(3, 8, 20, 0.8); border: 1px solid rgba(148, 163, 184, 0.16);
@@ -189,13 +176,10 @@
     .turnstile-slot { position: relative; z-index: 1; width: 100%; min-height: 65px; display: flex; align-items: center; justify-content: center; }
     @media (max-width: 355px) { .turnstile-slot { transform: scale(0.88); transform-origin: center; } }
 
-    /* Card de Estado Inteligente (01 / 02 / 03) sem blur na transição = zero engasgada */
     .smart-status {
       margin-top: 16px; border-radius: 16px; padding: 14px;
-      background: rgba(3, 8, 20, 0.74);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      text-align: left;
-      transition: border-color 0.35s ease, background 0.35s ease;
+      background: rgba(3, 8, 20, 0.74); border: 1px solid rgba(148, 163, 184, 0.16);
+      text-align: left; transition: border-color 0.35s ease, background 0.35s ease;
     }
     [data-state="awaiting"] .smart-status { border-color: rgba(59, 130, 246, 0.28); }
     [data-state="verifying"] .smart-status { border-color: rgba(249, 115, 22, 0.4); }
@@ -206,8 +190,7 @@
     .track-pill {
       font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; font-weight: 600;
       padding: 2px 8px; border-radius: 999px; color: var(--text-dim);
-      background: rgba(15,23,42,0.82); border: 1px solid rgba(148,163,184,0.16);
-      transition: all 0.3s ease;
+      background: rgba(15,23,42,0.82); border: 1px solid rgba(148,163,184,0.16); transition: all 0.3s ease;
     }
     .track-line { flex: 1; height: 2px; border-radius: 99px; background: rgba(148, 163, 184, 0.14); position: relative; overflow: hidden; }
     .track-line::after {
@@ -234,8 +217,7 @@
 
     .status-content {
       display: flex; align-items: center; gap: 12px;
-      transition: opacity 0.18s ease, transform 0.18s ease;
-      will-change: opacity, transform;
+      transition: opacity 0.18s ease, transform 0.18s ease; will-change: opacity, transform;
     }
     .status-content.is-morphing { opacity: 0; transform: translate3d(0, 4px, 0); }
 
@@ -366,7 +348,6 @@
     const BACKEND_VERIFY_URL = '/api/verify-turnstile';
     const REQUEST_TIMEOUT_MS = 12000;
 
-    // Inicializa Telegram Mini App imediatamente
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     if (tg) {
       tg.ready();
@@ -374,6 +355,9 @@
       if (tg.setHeaderColor) tg.setHeaderColor('#020611');
       if (tg.setBackgroundColor) tg.setBackgroundColor('#020611');
     }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const msgId = urlParams.get('msg_id');
 
     const cardShellEl = document.getElementById('cardShell');
     const securityCardEl = document.getElementById('securityCard');
@@ -433,7 +417,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             token,
-            initData: tg ? tg.initData : ''
+            initData: tg ? tg.initData : '',
+            msgId
           }),
           signal: activeController.signal
         });
@@ -448,11 +433,8 @@
         if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
         setUIState('success', data.message || STATES.success.sub);
 
-        // Fecha o Mini App automaticamente e retorna para o chat do bot
         setTimeout(() => {
-          if (tg) {
-            tg.close();
-          }
+          if (tg) tg.close();
         }, 1250);
       } catch (err) {
         if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
@@ -508,7 +490,6 @@
       }, 10000);
     });
 
-    /* Spotlight leve sem tilt pesado no mobile */
     function moveSpot(x0, y0) {
       const r = cardShellEl.getBoundingClientRect();
       securityCardEl.style.setProperty('--mx', `${x0 - r.left}px`);
@@ -521,7 +502,6 @@
     }, { passive: true });
     cardShellEl.addEventListener('touchend', () => cardShellEl.classList.remove('is-touching'), { passive: true });
 
-    /* Canvas super leve (zero Math.hypot, máx 24 nós no celular) */
     const canvas = document.getElementById('neural-canvas');
     const ctx = canvas.getContext('2d');
     const MAX_DIST_SQ = 110 * 110;
