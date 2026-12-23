@@ -12,7 +12,7 @@ const BOT_WEBHOOK_URL = process.env.BOT_WEBHOOK_URL;
 const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET;
 
 const CLOUDFLARE_TIMEOUT_MS = 10000;
-const MAX_INIT_DATA_AGE_SECONDS = 600; // 10 minutos
+const MAX_INIT_DATA_AGE_SECONDS = 600;
 
 function verifyTelegramInitData(initData, botToken) {
   if (!initData || typeof initData !== 'string') {
@@ -64,7 +64,7 @@ function verifyTelegramInitData(initData, botToken) {
 }
 
 async function notifyTelegramUser(chatId, msgId) {
-  if (!TELEGRAM_BOT_TOKEN || !chatId) return;
+  if (!TELEGRAM_BOT_TOKEN || !chatId) return false;
 
   if (msgId && /^\d+$/.test(String(msgId))) {
     await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteMessage`, {
@@ -77,7 +77,7 @@ async function notifyTelegramUser(chatId, msgId) {
     }).catch(() => {});
   }
 
-  await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+  const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -86,15 +86,24 @@ async function notifyTelegramUser(chatId, msgId) {
       parse_mode: 'Markdown'
     })
   });
+
+  if (!tgRes.ok) {
+    const body = await tgRes.text().catch(() => '');
+    console.error('[Telegram sendMessage FALHOU]', tgRes.status, body);
+    return false;
+  }
+  console.log('[Telegram sendMessage OK] chatId=', chatId);
+  return true;
 }
 
 async function notifyBotBackend(payload) {
-  if (!BOT_WEBHOOK_URL) return;
+  if (!BOT_WEBHOOK_URL) return { ok: false, reason: 'no_url' };
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    await fetch(BOT_WEBHOOK_URL, {
+    console.log('[Webhook] Enviando para:', BOT_WEBHOOK_URL, '| userId=', payload.userId);
+    const res = await fetch(BOT_WEBHOOK_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -103,8 +112,17 @@ async function notifyBotBackend(payload) {
       body: JSON.stringify(payload),
       signal: controller.signal
     });
+
+    const text = await res.text().catch(() => '');
+    if (!res.ok) {
+      console.error('[Webhook Bot FALHOU] status=', res.status, '| resposta=', text);
+      return { ok: false, status: res.status };
+    }
+    console.log('[Webhook Bot OK] status=', res.status, '| resposta=', text);
+    return { ok: true, status: res.status };
   } catch (err) {
-    console.error('[Webhook Bot Error]', err.message);
+    console.error('[Webhook Bot ERRO]', err.name, err.message);
+    return { ok: false, reason: err.message };
   } finally {
     clearTimeout(timeout);
   }
@@ -127,11 +145,14 @@ app.post('/api/verify-turnstile', async (req, res) => {
     });
   }
 
+  console.log('[VERIFY] initData?', Boolean(initData), '| hasBotToken?', Boolean(TELEGRAM_BOT_TOKEN), '| hasWebhook?', Boolean(BOT_WEBHOOK_URL));
+
   let telegramUser = null;
   let startParam = null;
   if (TELEGRAM_BOT_TOKEN && initData) {
     const check = verifyTelegramInitData(initData, TELEGRAM_BOT_TOKEN);
     if (!check.valid) {
+      console.error('[VERIFY] initData inválido:', check.reason);
       return res.status(403).json({
         success: false,
         message: check.reason
@@ -165,6 +186,7 @@ app.post('/api/verify-turnstile', async (req, res) => {
     const outcome = await cfRes.json();
 
     if (!outcome.success) {
+      console.error('[Turnstile RECUSADO]', outcome['error-codes']);
       return res.status(403).json({
         success: false,
         message: 'Verificação recusada pela Cloudflare. Tente novamente.',
@@ -173,8 +195,9 @@ app.post('/api/verify-turnstile', async (req, res) => {
     }
 
     if (telegramUser && telegramUser.id) {
+      let webhookOk = false;
       if (BOT_WEBHOOK_URL) {
-        await notifyBotBackend({
+        const whResult = await notifyBotBackend({
           verified: true,
           userId: telegramUser.id,
           username: telegramUser.username || null,
@@ -182,7 +205,11 @@ app.post('/api/verify-turnstile', async (req, res) => {
           startParam,
           verifiedAt: new Date().toISOString()
         });
-      } else {
+        webhookOk = whResult.ok;
+      }
+
+      // Se não tiver webhook configurado OU se o webhook falhar, envia a confirmação pela Hostinger mesmo assim
+      if (!webhookOk) {
         await notifyTelegramUser(telegramUser.id, msgId);
       }
     }
@@ -208,7 +235,6 @@ app.post('/api/verify-turnstile', async (req, res) => {
   }
 });
 
-// Responde em /, /captcha e /captcha/
 app.get(['/', '/captcha', '/captcha/'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
