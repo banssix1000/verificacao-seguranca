@@ -3,41 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#030712" />
+  <meta name="theme-color" content="#020611" />
   <title>Verificação de Segurança</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet" />
 
+  <!-- SDK oficial do Telegram Mini App -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- SDK oficial Cloudflare Turnstile -->
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 
   <style>
     :root {
       --bg-void: #020611;
-      --card-surface: rgba(7, 13, 28, 0.8);
+      --card-surface: rgba(7, 13, 28, 0.84);
       --text-main: #f8fafc;
       --text-soft: #94a3b8;
       --text-dim: #64748b;
       --theme-primary: #3b82f6;
       --theme-secondary: #38bdf8;
-      --theme-glow: rgba(59, 130, 246, 0.36);
+      --theme-glow: rgba(59, 130, 246, 0.34);
     }
     [data-state="verifying"] {
       --theme-primary: #22d3ee;
       --theme-secondary: #f97316;
-      --theme-glow: rgba(34, 211, 238, 0.45);
+      --theme-glow: rgba(34, 211, 238, 0.42);
     }
     [data-state="success"] {
       --theme-primary: #22c55e;
       --theme-secondary: #10b981;
-      --theme-glow: rgba(34, 197, 94, 0.52);
+      --theme-glow: rgba(34, 197, 94, 0.48);
     }
     [data-state="error"] {
       --theme-primary: #f43f5e;
       --theme-secondary: #fb7185;
-      --theme-glow: rgba(244, 63, 94, 0.45);
+      --theme-glow: rgba(244, 63, 94, 0.42);
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
       width: 100%; min-height: 100%; overflow-x: hidden;
@@ -47,132 +51,124 @@
     body {
       min-height: 100dvh; display: flex; align-items: center; justify-content: center;
       padding: max(20px, env(safe-area-inset-top)) 14px max(20px, env(safe-area-inset-bottom));
-      position: relative; perspective: 1200px;
+      position: relative;
     }
 
-    /* Fundo cibernético */
+    /* Fundo otimizado (100% gradiente GPU, zero filter:blur pesado) */
     .cyber-backdrop {
       position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
       background:
-        radial-gradient(circle at 50% -10%, rgba(37, 99, 235, 0.28) 0%, transparent 55%),
-        radial-gradient(circle at 12% 88%, rgba(99, 102, 241, 0.16) 0%, transparent 45%),
-        radial-gradient(circle at 88% 82%, rgba(6, 182, 212, 0.14) 0%, transparent 45%),
+        radial-gradient(460px circle at 15% 12%, rgba(29, 78, 216, 0.3), transparent 70%),
+        radial-gradient(420px circle at 88% 85%, rgba(8, 145, 178, 0.24), transparent 70%),
+        radial-gradient(500px circle at 50% -10%, rgba(56, 189, 248, 0.2), transparent 65%),
         linear-gradient(180deg, #040a18 0%, #02050e 100%);
     }
     .cyber-grid {
-      position: absolute; inset: -50%;
+      position: absolute; inset: 0; opacity: 0.45;
       background-image:
-        linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
-      background-size: 46px 46px;
-      mask-image: radial-gradient(circle at 50% 50%, black 15%, transparent 65%);
-      -webkit-mask-image: radial-gradient(circle at 50% 50%, black 15%, transparent 65%);
-      animation: gridDrift 22s linear infinite;
+        linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: radial-gradient(circle at 50% 50%, black 18%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, black 18%, transparent 72%);
     }
-    @keyframes gridDrift {
-      0% { transform: perspective(600px) rotateX(48deg) translateY(0); }
-      100% { transform: perspective(600px) rotateX(48deg) translateY(46px); }
+    #neural-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1;
+      transform: translateZ(0);
     }
-    .aurora-orb {
-      position: absolute; width: 320px; height: 320px; border-radius: 50%;
-      filter: blur(85px); opacity: 0.34; animation: orbFloat 12s ease-in-out infinite alternate;
-    }
-    .aurora-orb.one { background: #1d4ed8; top: -80px; left: -60px; }
-    .aurora-orb.two { background: #0891b2; bottom: -90px; right: -70px; animation-delay: -6s; }
-    @keyframes orbFloat {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(35px, -25px) scale(1.18); }
-    }
-    #neural-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 
-    /* Card com borda holográfica giratória */
+    /* Card principal com borda holográfica otimizada */
     .card-shell {
       position: relative; z-index: 2; width: 100%; max-width: 420px;
       border-radius: 26px; padding: 1.5px; overflow: hidden;
-      opacity: 0; transform: translateY(24px) scale(0.96);
-      animation: shellEnter 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      box-shadow: 0 30px 80px -15px rgba(0,0,0,0.85), 0 0 60px -18px var(--theme-glow);
-      transition: box-shadow 0.5s ease, transform 0.2s ease-out;
+      opacity: 0; transform: translate3d(0, 20px, 0) scale(0.97);
+      animation: shellEnter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      box-shadow: 0 24px 64px -16px rgba(0,0,0,0.82), 0 0 46px -18px var(--theme-glow);
+      transition: box-shadow 0.4s ease;
+      will-change: transform, opacity;
     }
-    @keyframes shellEnter { to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes shellEnter { to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
     .card-shell::before {
-      content: ''; position: absolute; inset: -120%;
-      background: conic-gradient(from 0deg, transparent 240deg, var(--theme-secondary) 295deg, var(--theme-primary) 335deg, #fff 355deg, transparent 360deg);
-      animation: borderSpin 5.5s linear infinite;
+      content: ''; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+      background: conic-gradient(from 0deg, transparent 250deg, var(--theme-secondary) 300deg, var(--theme-primary) 338deg, #fff 355deg, transparent 360deg);
+      animation: borderSpin 6s linear infinite;
+      will-change: transform;
     }
-    @keyframes borderSpin { 100% { transform: rotate(360deg); } }
+    @keyframes borderSpin { to { transform: rotate(360deg); } }
 
     .security-card {
       position: relative; z-index: 1; width: 100%;
       padding: 28px 20px 22px; border-radius: 24.5px;
       background: var(--card-surface);
-      backdrop-filter: blur(26px) saturate(140%);
-      -webkit-backdrop-filter: blur(26px) saturate(140%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       text-align: center; overflow: hidden;
+      transform: translateZ(0);
     }
     .card-spotlight {
-      position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s ease;
-      background: radial-gradient(250px circle at var(--mx, 50%) var(--my, 30%), rgba(56,189,248,0.14), transparent 70%);
+      position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
+      background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 30%), rgba(56,189,248,0.12), transparent 70%);
     }
     .card-shell:hover .card-spotlight, .card-shell.is-touching .card-spotlight { opacity: 1; }
 
-    /* Escudo HUD */
+    /* Escudo HUD (leve e fluido) */
     .shield-stage {
       position: relative; width: 88px; height: 88px; margin: 0 auto 14px;
       display: flex; align-items: center; justify-content: center;
     }
-    .hud-ring { position: absolute; border-radius: 50%; pointer-events: none; }
-    .hud-ring.outer { inset: 0; border: 1px dashed rgba(56,189,248,0.34); animation: spinSlow 14s linear infinite; }
+    .hud-ring { position: absolute; border-radius: 50%; pointer-events: none; will-change: transform; }
+    .hud-ring.outer { inset: 0; border: 1px dashed rgba(56,189,248,0.34); animation: spinSlow 16s linear infinite; }
     .hud-ring.inner {
       inset: 9px; border: 1.5px solid transparent;
       border-top-color: var(--theme-primary); border-bottom-color: var(--theme-secondary);
-      opacity: 0.78; animation: spinReverse 5s linear infinite;
+      opacity: 0.8; animation: spinReverse 5s linear infinite;
     }
     [data-state="verifying"] .hud-ring.inner { animation-duration: 1.4s; opacity: 1; }
-    [data-state="success"] .hud-ring.outer { border-color: rgba(34,197,94,0.55); border-style: solid; animation: pulseRing 2s ease-out infinite; }
-    @keyframes spinSlow { 100% { transform: rotate(360deg); } }
-    @keyframes spinReverse { 100% { transform: rotate(-360deg); } }
-    @keyframes pulseRing { 0% { transform: scale(0.95); opacity: 0.9; } 100% { transform: scale(1.24); opacity: 0; } }
+    [data-state="success"] .hud-ring.outer { border-color: rgba(34,197,94,0.55); border-style: solid; animation: pulseRing 1.8s ease-out infinite; }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    @keyframes spinReverse { to { transform: rotate(-360deg); } }
+    @keyframes pulseRing { 0% { transform: scale(0.95); opacity: 0.85; } 100% { transform: scale(1.24); opacity: 0; } }
 
     .shield-aura {
-      position: absolute; width: 58px; height: 58px; border-radius: 50%;
-      background: radial-gradient(circle, var(--theme-glow) 0%, transparent 72%);
-      filter: blur(12px); animation: auraBreathe 3s ease-in-out infinite;
+      position: absolute; width: 72px; height: 72px; border-radius: 50%;
+      background: radial-gradient(circle, var(--theme-glow) 0%, transparent 70%);
+      animation: auraBreathe 3s ease-in-out infinite;
     }
-    @keyframes auraBreathe { 0%,100% { transform: scale(0.9); opacity: 0.65; } 50% { transform: scale(1.2); opacity: 1; } }
-    .shield-core { position: relative; width: 50px; height: 50px; filter: drop-shadow(0 0 14px var(--theme-glow)); transition: transform 0.4s ease; }
+    @keyframes auraBreathe { 0%,100% { transform: scale(0.92); opacity: 0.65; } 50% { transform: scale(1.16); opacity: 1; } }
+    .shield-core { position: relative; width: 50px; height: 50px; transition: transform 0.35s ease; }
     [data-state="success"] .shield-core { transform: scale(1.08); }
     .shield-scanner {
-      position: absolute; left: 16%; right: 16%; height: 2px; border-radius: 99px;
+      position: absolute; left: 18%; right: 18%; height: 2px; border-radius: 99px;
       background: linear-gradient(90deg, transparent, #e0f2fe, var(--theme-primary), transparent);
-      box-shadow: 0 0 10px var(--theme-primary);
-      animation: scanSweep 2.6s ease-in-out infinite; pointer-events: none;
+      transform: translate3d(0, -18px, 0);
+      animation: scanSweep 2.6s ease-in-out infinite;
+      pointer-events: none; will-change: transform, opacity;
     }
     [data-state="success"] .shield-scanner, [data-state="error"] .shield-scanner { opacity: 0; }
     @keyframes scanSweep {
-      0%,100% { top: 22%; opacity: 0; }
-      15% { opacity: 0.9; }
-      50% { top: 76%; opacity: 0.95; }
-      85% { opacity: 0; }
+      0%,100% { transform: translate3d(0, -18px, 0); opacity: 0; }
+      20% { opacity: 0.9; }
+      50% { transform: translate3d(0, 18px, 0); opacity: 0.95; }
+      80% { opacity: 0; }
     }
 
     /* Tipografia */
     .title {
       font-size: 1.38rem; font-weight: 800; letter-spacing: -0.025em; margin-bottom: 8px;
-      background: linear-gradient(110deg, #fff 20%, #bae6fd 48%, #fff 78%);
+      background: linear-gradient(110deg, #fff 20%, #bae6fd 50%, #fff 80%);
       background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
-      animation: textShimmer 5s linear infinite;
+      animation: textShimmer 5.5s linear infinite;
     }
     @keyframes textShimmer { 0% { background-position: 200% center; } 100% { background-position: -200% center; } }
     .description { font-size: 0.84rem; line-height: 1.55; color: var(--text-soft); margin-bottom: 18px; padding: 0 4px; }
 
-    /* Widget Cloudflare */
+    /* Caixa Turnstile */
     .captcha-stage {
       position: relative; border-radius: 15px; padding: 12px 10px; min-height: 90px;
-      background: rgba(3, 8, 20, 0.78); border: 1px solid rgba(148, 163, 184, 0.16);
-      box-shadow: inset 0 2px 18px rgba(0,0,0,0.55);
+      background: rgba(3, 8, 20, 0.8); border: 1px solid rgba(148, 163, 184, 0.16);
       display: flex; align-items: center; justify-content: center; overflow: hidden;
-      transition: border-color 0.4s ease, box-shadow 0.4s ease, background 0.4s ease;
+      transition: border-color 0.35s ease, background 0.35s ease;
     }
     .hud-corner { position: absolute; width: 9px; height: 9px; border-color: var(--theme-primary); border-style: solid; opacity: 0.65; pointer-events: none; }
     .hud-corner.tl { top: 6px; left: 6px; border-width: 1.5px 0 0 1.5px; border-radius: 3px 0 0 0; }
@@ -180,51 +176,44 @@
     .hud-corner.bl { bottom: 6px; left: 6px; border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 3px; }
     .hud-corner.br { bottom: 6px; right: 6px; border-width: 0 1.5px 1.5px 0; border-radius: 0 0 3px 0; }
     .captcha-beam {
-      position: absolute; top: 0; bottom: 0; width: 45%; left: -50%;
+      position: absolute; top: 0; bottom: 0; width: 45%; left: 0;
       background: linear-gradient(90deg, transparent, rgba(56,189,248,0.16), transparent);
-      transform: skewX(-18deg); pointer-events: none; opacity: 0;
+      transform: translate3d(-130%, 0, 0) skewX(-18deg);
+      pointer-events: none; opacity: 0; will-change: transform, opacity;
     }
-    [data-state="verifying"] .captcha-beam { opacity: 1; animation: beamSweep 1.5s ease-in-out infinite; }
-    @keyframes beamSweep { 0% { left: -55%; } 100% { left: 115%; } }
+    [data-state="verifying"] .captcha-beam { opacity: 1; animation: beamSweep 1.4s ease-in-out infinite; }
+    @keyframes beamSweep { 0% { transform: translate3d(-130%, 0, 0) skewX(-18deg); } 100% { transform: translate3d(260%, 0, 0) skewX(-18deg); } }
     [data-state="verifying"] .captcha-stage { border-color: rgba(34,211,238,0.45); }
     [data-state="success"] .captcha-stage { border-color: rgba(34,197,94,0.55); background: rgba(6,26,18,0.65); }
     [data-state="error"] .captcha-stage { border-color: rgba(244,63,94,0.48); }
     .turnstile-slot { position: relative; z-index: 1; width: 100%; min-height: 65px; display: flex; align-items: center; justify-content: center; }
     @media (max-width: 355px) { .turnstile-slot { transform: scale(0.88); transform-origin: center; } }
 
-    /* ========== CARD ÚNICO DE ESTADO INTELIGENTE (01 / 02 / 03) ========== */
+    /* Card de Estado Inteligente (01 / 02 / 03) sem blur na transição = zero engasgada */
     .smart-status {
       margin-top: 16px; border-radius: 16px; padding: 14px;
-      background: rgba(3, 8, 20, 0.72);
+      background: rgba(3, 8, 20, 0.74);
       border: 1px solid rgba(148, 163, 184, 0.16);
       text-align: left;
-      transition: border-color 0.4s ease, box-shadow 0.4s ease, background 0.4s ease;
+      transition: border-color 0.35s ease, background 0.35s ease;
     }
     [data-state="awaiting"] .smart-status { border-color: rgba(59, 130, 246, 0.28); }
-    [data-state="verifying"] .smart-status { border-color: rgba(249, 115, 22, 0.38); box-shadow: 0 0 24px -10px rgba(34, 211, 238, 0.35); }
-    [data-state="success"] .smart-status { border-color: rgba(34, 197, 94, 0.45); background: rgba(6, 28, 19, 0.55); box-shadow: 0 0 24px -10px rgba(34, 197, 94, 0.4); }
+    [data-state="verifying"] .smart-status { border-color: rgba(249, 115, 22, 0.4); }
+    [data-state="success"] .smart-status { border-color: rgba(34, 197, 94, 0.48); background: rgba(6, 28, 19, 0.58); }
     [data-state="error"] .smart-status { border-color: rgba(244, 63, 94, 0.45); background: rgba(136, 19, 55, 0.2); }
 
-    /* Barra de etapas 01 -- 02 -- 03 */
-    .step-track {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      margin-bottom: 12px;
-    }
+    .step-track { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
     .track-pill {
       font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; font-weight: 600;
-      padding: 2px 8px; border-radius: 999px;
-      color: var(--text-dim); background: rgba(15,23,42,0.8);
-      border: 1px solid rgba(148,163,184,0.16);
-      transition: all 0.35s ease;
+      padding: 2px 8px; border-radius: 999px; color: var(--text-dim);
+      background: rgba(15,23,42,0.82); border: 1px solid rgba(148,163,184,0.16);
+      transition: all 0.3s ease;
     }
-    .track-line {
-      flex: 1; height: 2px; border-radius: 99px;
-      background: rgba(148, 163, 184, 0.14); position: relative; overflow: hidden;
-    }
+    .track-line { flex: 1; height: 2px; border-radius: 99px; background: rgba(148, 163, 184, 0.14); position: relative; overflow: hidden; }
     .track-line::after {
-      content: ''; position: absolute; inset: 0; width: 0%;
+      content: ''; position: absolute; inset: 0; transform-origin: left; transform: scaleX(0);
       background: linear-gradient(90deg, #3b82f6, #22d3ee);
-      transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
     [data-state="awaiting"] .track-pill[data-n="01"] { color: #60a5fa; background: rgba(37,99,235,0.2); border-color: rgba(59,130,246,0.45); }
     [data-state="verifying"] .track-pill[data-n="01"],
@@ -232,19 +221,12 @@
     [data-state="success"] .track-pill[data-n="02"] { color: #4ade80; background: rgba(22,101,52,0.25); border-color: rgba(34,197,94,0.4); }
     [data-state="verifying"] .track-pill[data-n="02"] { color: #fb923c; background: rgba(154,52,18,0.3); border-color: rgba(249,115,22,0.5); }
     [data-state="success"] .track-pill[data-n="03"] { color: #4ade80; background: rgba(22,101,52,0.32); border-color: rgba(34,197,94,0.55); }
-    [data-state="verifying"] .track-line.l1::after,
-    [data-state="success"] .track-line::after { width: 100%; }
+    [data-state="verifying"] .track-line.l1::after, [data-state="success"] .track-line::after { transform: scaleX(1); }
     [data-state="success"] .track-line::after { background: linear-gradient(90deg, #22c55e, #4ade80); }
 
-    .status-top {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
-    }
+    .status-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     .status-phase { font-size: 0.78rem; font-weight: 700; color: #e2e8f0; }
-    .status-badge {
-      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; font-weight: 600;
-      padding: 2px 9px; border-radius: 999px;
-      transition: all 0.35s ease;
-    }
+    .status-badge { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; transition: all 0.3s ease; }
     [data-state="awaiting"] .status-badge { color: #60a5fa; background: rgba(37,99,235,0.2); border: 1px solid rgba(59,130,246,0.4); }
     [data-state="verifying"] .status-badge { color: #fb923c; background: rgba(154,52,18,0.35); border: 1px solid rgba(249,115,22,0.45); }
     [data-state="success"] .status-badge { color: #4ade80; background: rgba(22,101,52,0.35); border: 1px solid rgba(34,197,94,0.45); }
@@ -252,25 +234,22 @@
 
     .status-content {
       display: flex; align-items: center; gap: 12px;
-      transition: opacity 0.22s ease, transform 0.22s ease, filter 0.22s ease;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      will-change: opacity, transform;
     }
-    .status-content.is-morphing { opacity: 0; transform: translateY(5px); filter: blur(4px); }
+    .status-content.is-morphing { opacity: 0; transform: translate3d(0, 4px, 0); }
 
-    .status-icon-box {
-      width: 34px; height: 34px; border-radius: 10px;
-      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-      transition: all 0.35s ease;
-    }
+    .status-icon-box { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.3s ease; }
     .status-icon-box svg { width: 19px; height: 19px; fill: none; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
     [data-state="awaiting"] .status-icon-box { background: rgba(37,99,235,0.16); border: 1px solid rgba(59,130,246,0.38); }
     [data-state="awaiting"] .status-icon-box svg { stroke: #3b82f6; }
     [data-state="verifying"] .status-icon-box { background: rgba(8,145,178,0.18); border: 1px solid rgba(34,211,238,0.45); }
-    [data-state="verifying"] .status-icon-box svg { stroke: #22d3ee; animation: pulseIcon 1.3s ease-in-out infinite; }
+    [data-state="verifying"] .status-icon-box svg { stroke: #22d3ee; animation: pulseIcon 1.2s ease-in-out infinite; }
     [data-state="success"] .status-icon-box { background: rgba(22,101,52,0.28); border: 1px solid rgba(34,197,94,0.5); }
     [data-state="success"] .status-icon-box svg { stroke: #22c55e; }
     [data-state="error"] .status-icon-box { background: rgba(136,19,55,0.28); border: 1px solid rgba(244,63,94,0.45); }
     [data-state="error"] .status-icon-box svg { stroke: #fb7185; }
-    @keyframes pulseIcon { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    @keyframes pulseIcon { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 
     .status-texts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .status-title { font-size: 0.9rem; font-weight: 700; color: var(--text-main); }
@@ -283,30 +262,22 @@
       background: linear-gradient(135deg, rgba(30,41,59,0.9), rgba(15,23,42,0.95));
       color: var(--text-main); font-family: inherit; font-size: 0.8rem; font-weight: 600;
       padding: 8px 18px; border-radius: 10px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 7px; transition: all 0.2s ease;
+      display: inline-flex; align-items: center; gap: 7px; transition: transform 0.15s ease, border-color 0.25s ease;
     }
-    .retry-btn:hover { border-color: rgba(56,189,248,0.6); box-shadow: 0 0 18px -6px rgba(56,189,248,0.45); }
     .retry-btn:active { transform: scale(0.96); }
 
-    /* Rodapé limpo */
     .security-footer {
       margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(148,163,184,0.1);
       display: flex; align-items: center; justify-content: center; gap: 8px;
     }
-    .pulse-dot {
-      width: 6px; height: 6px; border-radius: 50%;
-      background: var(--theme-primary); box-shadow: 0 0 8px var(--theme-primary);
-      animation: dotBlink 2s ease-in-out infinite;
-    }
-    @keyframes dotBlink { 0%,100% { opacity: 0.45; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.25); } }
+    .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--theme-primary); animation: dotBlink 2s ease-in-out infinite; }
+    @keyframes dotBlink { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
     .footer-text { font-size: 0.72rem; letter-spacing: 0.03em; color: var(--text-dim); }
   </style>
 </head>
 <body>
   <div class="cyber-backdrop" aria-hidden="true">
     <div class="cyber-grid"></div>
-    <div class="aurora-orb one"></div>
-    <div class="aurora-orb two"></div>
   </div>
   <canvas id="neural-canvas" aria-hidden="true"></canvas>
 
@@ -325,10 +296,10 @@
                 <stop offset="0%" stop-color="#E0F2FE" /><stop offset="45%" stop-color="#38BDF8" /><stop offset="100%" stop-color="#6366F1" />
               </linearGradient>
               <linearGradient id="cyberLeft" x1="12" y1="10" x2="32" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#1E3A8A" stop-opacity="0.95" /><stop offset="100%" stop-color="#090F24" stop-opacity="0.98" />
+                <stop offset="0%" stop-color="#1E3A8A" /><stop offset="100%" stop-color="#090F24" />
               </linearGradient>
               <linearGradient id="cyberRight" x1="32" y1="10" x2="52" y2="56" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.4" /><stop offset="100%" stop-color="#0F172A" stop-opacity="0.95" />
+                <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.4" /><stop offset="100%" stop-color="#0F172A" />
               </linearGradient>
             </defs>
             <path d="M32 5.5L10.5 14.2V30.6C10.5 44.5 19.6 56 32 59.5C44.4 56 53.5 44.5 53.5 30.6V14.2L32 5.5Z" fill="url(#cyberLeft)" stroke="url(#cyberStroke)" stroke-width="2" stroke-linejoin="round" />
@@ -351,7 +322,6 @@
         <div id="turnstile-container" class="turnstile-slot"></div>
       </section>
 
-      <!-- Card único de Estado Inteligente com transição morph -->
       <section class="smart-status" aria-live="polite">
         <div class="step-track" aria-hidden="true">
           <span class="track-pill" data-n="01">01</span>
@@ -396,6 +366,15 @@
     const BACKEND_VERIFY_URL = '/api/verify-turnstile';
     const REQUEST_TIMEOUT_MS = 12000;
 
+    // Inicializa Telegram Mini App imediatamente
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#020611');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#020611');
+    }
+
     const cardShellEl = document.getElementById('cardShell');
     const securityCardEl = document.getElementById('securityCard');
     const statusContentEl = document.getElementById('statusContent');
@@ -416,19 +395,21 @@
     const STATES = {
       awaiting: { phase: 'Aguardando verificação', badge: '01', title: 'Proteção ativa', sub: 'Aguardando interação com o sistema de segurança.' },
       verifying: { phase: 'Verificando identidade', badge: '02', title: 'Analisando solicitação', sub: 'Token recebido. Validando com o servidor.' },
-      success: { phase: 'Acesso autorizado', badge: '03', title: 'Identidade confirmada', sub: 'Sessão autorizada pelo servidor.' },
+      success: { phase: 'Acesso autorizado', badge: '03', title: 'Identidade confirmada', sub: 'Sessão autorizada! Retornando ao bot...' },
       error: { phase: 'Verificação interrompida', badge: '!', title: 'Não foi possível concluir', sub: 'Falha ao validar segurança. Tente novamente.' }
     };
 
     let widgetId = null;
     let activeController = null;
+    let morphTimer = null;
 
     function setUIState(state, customSub) {
       const cfg = STATES[state];
       cardShellEl.dataset.state = state;
+      if (morphTimer) clearTimeout(morphTimer);
       statusContentEl.classList.add('is-morphing');
 
-      setTimeout(() => {
+      morphTimer = setTimeout(() => {
         statusPhaseEl.textContent = cfg.phase;
         statusBadgeEl.textContent = cfg.badge;
         statusIconEl.innerHTML = ICONS[state];
@@ -436,7 +417,7 @@
         statusSubEl.textContent = customSub || cfg.sub;
         statusContentEl.classList.remove('is-morphing');
         if (state === 'success') triggerBurstEffect();
-      }, 150);
+      }, 110);
     }
 
     async function verifyTokenOnServer(token) {
@@ -450,7 +431,10 @@
         const res = await fetch(BACKEND_VERIFY_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({
+            token,
+            initData: tg ? tg.initData : ''
+          }),
           signal: activeController.signal
         });
 
@@ -461,16 +445,17 @@
           throw new Error(data.message || 'Verificação recusada pelo servidor.');
         }
 
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
         setUIState('success', data.message || STATES.success.sub);
 
+        // Fecha o Mini App automaticamente e retorna para o chat do bot
         setTimeout(() => {
-          if (window.AndroidInterface?.onCaptchaVerified) {
-            window.AndroidInterface.onCaptchaVerified(token);
-          } else if (window.webkit?.messageHandlers?.onCaptchaVerified) {
-            window.webkit.messageHandlers.onCaptchaVerified.postMessage({ verified: true });
+          if (tg) {
+            tg.close();
           }
-        }, 1500);
+        }, 1250);
       } catch (err) {
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
         if (err.name === 'AbortError') {
           setUIState('error', 'O servidor demorou para responder. Tente novamente.');
         } else {
@@ -503,7 +488,7 @@
         appearance: 'always',
         'before-interactive-callback': () => setUIState('awaiting', 'Confirme o desafio acima para continuar.'),
         callback: (token) => verifyTokenOnServer(token),
-        'error-callback': () => setUIState('error', 'Erro no módulo Turnstile. Verifique o domínio na Cloudflare.'),
+        'error-callback': () => setUIState('error', 'Erro no Turnstile. Verifique o domínio na Cloudflare.'),
         'expired-callback': () => setUIState('error', 'O tempo da verificação expirou. Tente novamente.'),
         'timeout-callback': () => setUIState('error', 'Tempo esgotado. Tente novamente.')
       });
@@ -523,66 +508,91 @@
       }, 10000);
     });
 
-    /* Tilt 3D + Spotlight */
-    function movePointer(x0, y0) {
+    /* Spotlight leve sem tilt pesado no mobile */
+    function moveSpot(x0, y0) {
       const r = cardShellEl.getBoundingClientRect();
       securityCardEl.style.setProperty('--mx', `${x0 - r.left}px`);
       securityCardEl.style.setProperty('--my', `${y0 - r.top}px`);
-      cardShellEl.style.transform = `rotateX(${((y0 - r.top) / r.height - 0.5) * -6}deg) rotateY(${((x0 - r.left) / r.width - 0.5) * 6}deg)`;
     }
-    function resetPointer() {
-      cardShellEl.classList.remove('is-touching');
-      cardShellEl.style.transform = 'rotateX(0deg) rotateY(0deg)';
-    }
-    cardShellEl.addEventListener('mousemove', (e) => movePointer(e.clientX, e.clientY));
-    cardShellEl.addEventListener('mouseleave', resetPointer);
-    cardShellEl.addEventListener('touchstart', (e) => { cardShellEl.classList.add('is-touching'); if (e.touches[0]) movePointer(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-    cardShellEl.addEventListener('touchmove', (e) => { if (e.touches[0]) movePointer(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-    cardShellEl.addEventListener('touchend', resetPointer);
+    cardShellEl.addEventListener('mousemove', (e) => moveSpot(e.clientX, e.clientY), { passive: true });
+    cardShellEl.addEventListener('touchstart', (e) => {
+      cardShellEl.classList.add('is-touching');
+      if (e.touches[0]) moveSpot(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    cardShellEl.addEventListener('touchend', () => cardShellEl.classList.remove('is-touching'), { passive: true });
 
-    /* Rede neural + Burst */
+    /* Canvas super leve (zero Math.hypot, máx 24 nós no celular) */
     const canvas = document.getElementById('neural-canvas');
     const ctx = canvas.getContext('2d');
-    let nodes = [], bursts = [], cw, ch;
+    const MAX_DIST_SQ = 110 * 110;
+    let nodes = [], bursts = [], cw = 0, ch = 0;
+
     function resizeCanvas() {
-      cw = canvas.width = window.innerWidth; ch = canvas.height = window.innerHeight;
-      const count = Math.min(42, Math.max(18, Math.floor((cw * ch) / 22000)));
+      cw = canvas.width = window.innerWidth;
+      ch = canvas.height = window.innerHeight;
+      const count = cw < 500 ? 22 : 34;
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * cw, y: Math.random() * ch,
-        vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, r: Math.random() * 1.7 + 0.7
+        vx: (Math.random() - 0.5) * 0.36, vy: (Math.random() - 0.5) * 0.36,
+        r: Math.random() * 1.4 + 0.7
       }));
     }
+
     function triggerBurstEffect() {
       const r = cardShellEl.getBoundingClientRect();
-      for (let i = 0; i < 28; i++) {
-        const a = (Math.PI * 2 * i) / 28 + Math.random() * 0.2, sp = Math.random() * 3.5 + 1.8;
-        bursts.push({ x: r.left + r.width / 2, y: r.top + 72, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: Math.random() * 2.4 + 1 });
+      const cx = r.left + r.width / 2, cy = r.top + 70;
+      for (let i = 0; i < 20; i++) {
+        const a = (Math.PI * 2 * i) / 20, sp = Math.random() * 3 + 1.8;
+        bursts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: Math.random() * 2 + 1 });
       }
     }
+
     function renderCanvas() {
       ctx.clearRect(0, 0, cw, ch);
-      const rgb = cardShellEl.dataset.state === 'success' ? '74, 222, 128' : '56, 189, 248';
+      const isOk = cardShellEl.dataset.state === 'success';
+      ctx.fillStyle = isOk ? 'rgba(74, 222, 128, 0.5)' : 'rgba(56, 189, 248, 0.5)';
+      ctx.strokeStyle = isOk ? 'rgba(74, 222, 128, 0.12)' : 'rgba(56, 189, 248, 0.12)';
+      ctx.lineWidth = 0.8;
+
+      ctx.beginPath();
       for (let i = 0; i < nodes.length; i++) {
-        const a = nodes[i]; a.x += a.vx; a.y += a.vy;
-        if (a.x < 0 || a.x > cw) a.vx *= -1; if (a.y < 0 || a.y > ch) a.vy *= -1;
-        ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb}, 0.55)`; ctx.fill();
+        const a = nodes[i];
+        a.x += a.vx; a.y += a.vy;
+        if (a.x < 0 || a.x > cw) a.vx *= -1;
+        if (a.y < 0 || a.y > ch) a.vy *= -1;
+        ctx.moveTo(a.x + a.r, a.y);
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      ctx.beginPath();
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
         for (let j = i + 1; j < nodes.length; j++) {
-          const b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < 115) {
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(${rgb}, ${(1 - d / 115) * 0.16})`; ctx.lineWidth = 0.8; ctx.stroke();
+          const b = nodes[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          if (dx * dx + dy * dy < MAX_DIST_SQ) {
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
           }
         }
       }
+      ctx.stroke();
+
       for (let i = bursts.length - 1; i >= 0; i--) {
-        const p = bursts[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.96; p.vy *= 0.96; p.life -= 0.022;
+        const p = bursts[i];
+        p.x += p.vx; p.y += p.vy;
+        p.vx *= 0.95; p.vy *= 0.95;
+        p.life -= 0.025;
         if (p.life <= 0) { bursts.splice(i, 1); continue; }
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(74, 222, 128, ${p.life})`; ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(74, 222, 128, ${p.life})`;
+        ctx.fill();
       }
       requestAnimationFrame(renderCanvas);
     }
+
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
     renderCanvas();
